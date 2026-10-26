@@ -109,11 +109,23 @@ class RedisKV implements KV {
   async mget(keys: string[]) { if (!keys.length) return []; const v = await this.r.mget<(string | null)[]>(...keys); return v.map((x) => (x === null || x === undefined ? null : String(x))); }
   async hincrby(key: string, field: string, by: number) { await this.r.hincrby(key, field, by); }
   async hgetall(key: string) {
-    const v = await this.r.hgetall<Record<string, unknown>>(key);
-    const out: Record<string, string> = {};
-    for (const [k, x] of Object.entries(v || {})) out[k] = String(x);
-    return out;
+    return hashFromReply(await this.r.hgetall<Record<string, unknown>>(key));
   }
+}
+
+/**
+ * HGETALL as a field → value record. With automaticDeserialization off (needed so values round-trip
+ * exactly), Upstash returns the raw Redis reply: a flat [field, value, field, value, …] array, not an
+ * object. Accept both shapes.
+ */
+export function hashFromReply(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (Array.isArray(v)) {
+    for (let i = 0; i + 1 < v.length; i += 2) out[String(v[i])] = String(v[i + 1]);
+  } else if (v && typeof v === "object") {
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = String(x);
+  }
+  return out;
 }
 
 type MemEntry = { v: string; exp?: number };

@@ -297,3 +297,11 @@ test("retention: deletion dates, TTLs, and the report email states the period an
   assert.equal(em.replyTo(), "other@example.nl");
   for (const k of ["EMAIL_MOCK", "ORGANISER_CONTACT_NAME", "ORGANISER_CONTACT_EMAIL", "EMAIL_REPLY_TO"]) delete process.env[k];
 });
+
+test("hashFromReply: Upstash raw HGETALL arrays and plain objects both become records", async () => {
+  const { hashFromReply } = await import("../../lib/store");
+  assert.deepEqual(hashFromReply(["turn.micro", "8000", "turn.calls", 1]), { "turn.micro": "8000", "turn.calls": "1" });
+  assert.deepEqual(hashFromReply({ "turn.micro": 8000 }), { "turn.micro": "8000" });
+  assert.deepEqual(hashFromReply(null), {});
+  assert.deepEqual(hashFromReply([]), {});
+});
